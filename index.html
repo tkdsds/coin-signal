@@ -153,7 +153,8 @@ button,select,input{font:inherit;color:inherit}
     <p class="simsub" id="simSub">계산 중…</p>
     <table class="simt"><thead><tr><th>방식</th><th>넣은 돈</th><th>지금 가치</th><th>수익률</th></tr></thead><tbody id="simB"></tbody></table>
     <p class="simr" id="simR"></p>
-    <details class="simd"><summary id="simS">거래 내역</summary><div class="scroll"><table class="simt"><thead><tr><th>날짜</th><th>행동</th><th>가격</th><th>금액</th><th>평단</th></tr></thead><tbody id="simL"></tbody></table></div></details>
+    <details class="simd"><summary id="swS">사팔사팔 거래 내역</summary><div class="scroll"><table class="simt"><thead><tr><th>날짜</th><th>행동</th><th>가격</th><th>금액</th><th>손익</th></tr></thead><tbody id="swL"></tbody></table></div></details>
+    <details class="simd"><summary id="simS">내 방식 거래 내역</summary><div class="scroll"><table class="simt"><thead><tr><th>날짜</th><th>행동</th><th>가격</th><th>금액</th><th>평단</th></tr></thead><tbody id="simL"></tbody></table></div></details>
   </section>
 </section>
 
@@ -459,7 +460,15 @@ function simulate(S,from,unit,fee,last){fee=fee==null?.0005:fee;const C=S.C,n=S.
   return{from,trades:tr,inv,value,real,hold,qty,avg:qty?cost/qty:NaN,ret:inv?value/inv-1:NaN,
     dca:{inv:dinv,value:dq*C[n-1],ret:dinv?dq*C[n-1]/dinv-1:NaN},lump:{ret:C[n-1]/C[from]*(1-fee)-1}};}
 
-return{analyze,composite,scoreSeries,markers,backtest,simulate,THR,DEFS,DIP,fmtC,sma,ema,rma,rsi,psar};
+// 사팔사팔: 매수 추천 때 가진 돈 전부로 사고, 매도 추천 때 손실이어도 전부 팜
+function swing(S,from,cash0,fee,last){fee=fee==null?.0005:fee;if(last==null)last=S.n-2;const C=S.C,tr=[];let cash=cash0,qty=0,entry=0;
+  for(const m of markers(S,'score')){if(m.i<from||m.i>last)continue;const p=C[m.i];
+    if(m.side==='B'&&qty===0){entry=cash;qty=cash*(1-fee)/p;cash=0;tr.push({i:m.i,a:'buy',p,amt:entry});}
+    else if(m.side==='S'&&qty>0){cash=qty*p*(1-fee);qty=0;tr.push({i:m.i,a:'sell',p,amt:cash,pnl:cash-entry});}}
+  const value=cash+qty*C[S.n-1],sells=tr.filter(t=>t.a==='sell');
+  return{trades:tr,inv:cash0,value,ret:value/cash0-1,holding:qty>0,entry,n:sells.length,wins:sells.filter(t=>t.pnl>0).length};}
+
+return{analyze,composite,scoreSeries,markers,backtest,simulate,swing,THR,DEFS,DIP,fmtC,sma,ema,rma,rsi,psar};
 })();
 </script>
 
@@ -615,17 +624,21 @@ function renderSim(){const c=st.coins[st.sym],sub=$('#simSub'),B=$('#simB'),Rr=$
   const can1y=n-base>per*1.25;$('#simSeg [data-p="1y"]').disabled=!can1y;if(st.simP==='1y'&&can1y)from=Math.max(base,Math.round(n-1-per));
   if(n-from<20){sub.textContent='데이터가 짧아 계산할 수 없습니다.';B.innerHTML=Rr.innerHTML=Ls.innerHTML='';return;}
   const unit=quote()==='KRW'?1e6:1000,R=IND.simulate(S,from,unit,null,S.lc),days=Math.round((S.t[n-1]-S.t[from])/86400);
-  const key=[st.sym,st.tf,st.strat,from,n,S.lc,Math.round(S.C[n-1]),R.trades.length].join('|');if(key===st.lastSim)return;st.lastSim=key;
+  const cap=quote()==='KRW'?1e7:10000,W=IND.swing(S,from,cap,null,S.lc);
+  const key=[st.sym,st.tf,st.strat,from,n,S.lc,Math.round(S.C[n-1]),R.trades.length,W.trades.length].join('|');if(key===st.lastSim)return;st.lastSim=key;
   sub.textContent=`${st.names[st.sym]||st.sym} ${TF[st.tf].f} · ${fdate(S.t[from],true)} ~ ${fdate(S.t[n-1],true)} (약 ${days>=365?(days/365).toFixed(1)+'년':days+'일'}) · ${STRAT[st.strat]} 기준 · 1회 ${money(unit)}`;
   const row=(nm,inv,val,ret,me)=>`<tr class="${me?'me':''}"><td>${nm}</td><td>${money(inv)}</td><td>${money(val)}</td><td class="rt ${cls(ret)}">${isFinite(ret)?pct(ret):'-'}</td></tr>`;
   B.innerHTML=(R.inv?row('추천대로 (내 방식)',R.inv,R.value,R.ret,true):`<tr class="me"><td>추천대로 (내 방식)</td><td colspan="3">이 기간에는 매수 추천이 없었습니다</td></tr>`)
+    +(W.trades.length?row('추천대로 사고팔기 (사팔사팔)',W.inv,W.value,W.ret):`<tr><td>추천대로 사고팔기 (사팔사팔)</td><td colspan="3">이 기간에는 매수 추천이 없었습니다</td></tr>`)
     +row('매달 같은 금액 적립',R.dca.inv,R.dca.value,R.dca.ret)
     +row('첫날 한 번에 사서 보유',R.inv||unit,(R.inv||unit)*(1+R.lump.ret),R.lump.ret);
   const nb=R.trades.filter(t=>t.a==='buy').length,nsl=R.trades.filter(t=>t.a==='sell').length,nsk=R.trades.filter(t=>t.a==='skip').length;
   let txt=`매수 추천 <b>${nb}</b>번에 나눠 샀고, 매도 추천 중 평단보다 비쌀 때 <b>${nsl}</b>번 이익 실현${nsk?`, 평단보다 쌀 때 나온 매도 추천 <b>${nsk}</b>번은 팔지 않고 보유`:''}했습니다.`;
   if(R.qty>0)txt+=` 지금 보유 중인 물량의 평단은 <b class="num">${fmtP(R.avg)}</b>로, 현재가 대비 <b class="${cls(S.C[n-1]/R.avg-1)}">${pct(S.C[n-1]/R.avg-1)}</b>입니다.`;
-  txt+='<br>규칙: 매수 추천으로 바뀐 날 종가에 1회분씩 추가 매수(손절 없음, 마감된 봉만 사용) · 매도 추천으로 바뀐 날 평단보다 비싸면 전부 매도, 싸면 계속 보유 · 수수료 0.05% 포함 · 남은 물량은 현재가로 평가. 지난 데이터로 계산한 결과일 뿐 앞으로의 수익을 보장하지 않습니다.';
-  Rr.innerHTML=txt;Sm.textContent=`거래 내역 ${R.trades.length}건`;
+  if(W.trades.length)txt+=`<br><b>사팔사팔</b>은 ${money(cap)}으로 시작해 매수 추천 때 가진 돈 전부로 사고, 매도 추천 때 손실이어도 전부 팔았을 때입니다. 사고팔기 <b>${W.n}</b>번 중 <b>${W.wins}</b>번 이익${W.n?` (${Math.round(W.wins/W.n*100)}%)`:''}${W.holding?` · 지금은 ${fdate(S.t[W.trades[W.trades.length-1].i],true)}에 산 물량을 들고 있는 상태(현재가로 평가)`:' · 지금은 현금 상태'}입니다.`;
+  txt+='<br>규칙: <b>내 방식</b>은 매수 추천으로 바뀐 날 종가에 1회분씩 추가 매수(손절 없음) · 매도 추천으로 바뀐 날 평단보다 비싸면 전부 매도, 싸면 계속 보유. 모두 마감된 봉만 쓰고 수수료 0.05% 포함, 남은 물량은 현재가로 평가합니다. 봉이 마감될 때마다 자동으로 다시 계산됩니다. 지난 데이터로 계산한 결과일 뿐 앞으로의 수익을 보장하지 않습니다.';
+  Rr.innerHTML=txt;Sm.textContent=`내 방식 거래 내역 ${R.trades.length}건`;$('#swS').textContent=`사팔사팔 거래 내역 ${W.trades.length}건`;
+  $('#swL').innerHTML=W.trades.length?W.trades.slice().reverse().slice(0,200).map(t=>`<tr><td>${fdate(S.t[t.i],true)}</td><td class="${t.a==='buy'?'up':'dn'}">${t.a==='buy'?'전부 매수':'전부 매도'}</td><td>${fmtP(t.p)}</td><td>${money(t.amt)}</td><td class="${t.pnl!=null?cls(t.pnl):''}">${t.pnl!=null?(t.pnl>=0?'+':'−')+money(Math.abs(t.pnl)):'-'}</td></tr>`).join(''):'<tr><td colspan="5">거래가 없습니다</td></tr>';
   const A={buy:'매수',sell:'이익 실현 매도',skip:'매도 추천 · 손실이라 보유'};
   Ls.innerHTML=R.trades.length?R.trades.slice().reverse().slice(0,200).map(t=>`<tr><td>${fdate(S.t[t.i],true)}</td><td class="${t.a==='buy'?'up':t.a==='sell'?'dn':''}">${A[t.a]}</td><td>${fmtP(t.p)}</td><td>${t.a==='skip'?'-':money(t.amt)}${t.pnl!=null&&t.a==='sell'?` <span class="up">(+${money(t.pnl)})</span>`:''}</td><td>${fmtP(t.avg)}</td></tr>`).join(''):'<tr><td colspan="5">거래가 없습니다</td></tr>';}
 
@@ -910,7 +923,7 @@ document.querySelector('.zoom').addEventListener('click',e=>{const b=e.target.cl
   if(z==='fit'){resetView();CH.need=true;}else zoomTo(CH.view.count*(z==='in'?.75:1.33),CH.geo.pw-CH.geo.bw);});
 
 // ---------- 휴대폰 앱(홈 화면 설치 · 자동 업데이트) ----------
-const APP_VER='2026.12.08-2';
+const APP_VER='2026.12.08-3';
 $('#verLine').textContent='앱 버전 '+APP_VER;
 if(/^https?:$/.test(location.protocol)){
   const showUpd=note=>{if($('#upd'))return;const d=document.createElement('div');d.id='upd';d.className='toast upd';
