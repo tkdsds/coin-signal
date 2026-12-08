@@ -208,6 +208,8 @@ button,select,input{font:inherit;color:inherit}
 .rule{max-width:80ch;font-size:14.5px}
 .rule p{margin:0 0 10px}
 .disc{max-width:80ch;font-size:14px;color:var(--sub);margin-top:16px}
+.diag{margin-top:18px;font-size:14px}.diag summary{cursor:pointer;font-weight:700;min-height:40px;padding:8px 0}
+.diag pre{white-space:pre-wrap;font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;max-height:300px;overflow:auto}
 </style>
 <h2>지표 읽는 법</h2>
 <p>각 지표가 어떤 상황을 매수·매도로 보는지 정리했습니다. 한 지표만 보지 말고 여러 지표가 같은 방향을 가리키는지 확인하는 것이 이 화면의 목적입니다.</p>
@@ -236,6 +238,7 @@ button,select,input{font:inherit;color:inherit}
 <p><b>차트의 추천 전환 시점과 “추천대로 샀다면”.</b> 매수 추천으로 바뀐 날에 ▲매수, 매도 추천으로 바뀐 날에 ▼매도를 표시합니다. “추천대로 샀다면”은 ▲마다 같은 금액을 추가로 사고(손절 없음), ▼가 나왔을 때 평단보다 비싸면 전부 팔고 싸면 계속 들고 가는 방식으로 계산합니다. 일봉은 약 4년치를 불러와 계산합니다.</p>
 <p><b>추천·화살표·알림은 마감된 봉 기준입니다.</b> 일봉은 매일 오전 9시, 주봉은 월요일 오전 9시에 지난 봉이 마감되면서 확정됩니다(거래소 확정 데이터로 맞추느라 약 30초 뒤 반영). 아직 진행 중인 봉으로 계산한 점수는 추천 칸 아래에 참고로만 보여 주고, 화살표는 찍지 않습니다.</p>
 </div>
+<details class="diag"><summary>연결 상태 자세히 (문제가 생기면 이 부분을 캡처해서 보내 주세요)</summary><pre id="diagL">아직 기록이 없습니다.</pre></details>
 <p class="disc" id="verLine"></p>
 <p class="disc">이 화면의 추천은 과거 가격과 거래량에 정해진 규칙을 적용한 결과일 뿐, 보유 여부·평균 매수가·뉴스는 반영하지 않으며 투자 권유가 아닙니다. 가상자산은 변동성이 매우 커서 지표가 맞지 않는 경우가 많으며, 투자 판단과 책임은 본인에게 있습니다. 시세는 업비트·바이낸스의 공개 시세 API에서 받아 오며, 계정 연결이나 주문 기능은 없습니다.</p>
 </section>
@@ -479,16 +482,29 @@ const RISK=[['양호','n'],['주의','w'],['강한 주의','w']];
 const STRAT={dip:'저점 매수형',trend:'추세 추종형'};
 
 // ---------- 거래소 ----------
-async function getJSON(url){for(let a=0;;a++){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),10000);
-  try{const r=await fetch(url,{signal:ac.signal,cache:'no-store'});if(r.status===429&&a<2){await sleep(800*(a+1));continue;}
-    if(!r.ok){const e=new Error('HTTP '+r.status);e.status=r.status;throw e;}return await r.json();}finally{clearTimeout(tm);}}}
+// 거래소별로 요청 간격을 띄우고(업비트는 초당 약 4회), '요청이 너무 많음'(429/418)이면 기다렸다가 다시 시도
+const NOT_LISTED='거래소에 없음',BUSY='요청 많음 · 곧 재시도',FAIL='불러오기 실패';
+const errOf=e=>e&&(e.status===404||e.status===400)?NOT_LISTED:e&&(e.status===429||e.status===418)?BUSY:FAIL;
+const DIAG=[];const hms=d=>[d.getHours(),d.getMinutes(),d.getSeconds()].map(x=>String(x).padStart(2,'0')).join(':');
+function diag(m){DIAG.unshift(hms(new Date())+'  '+m);if(DIAG.length>40)DIAG.length=40;const el=document.getElementById('diagL');if(el)el.textContent=DIAG.join('\n');}
+const HQ={},GAP={'api.upbit.com':250,'api.binance.com':120};
+function slot(host){const q=HQ[host]||(HQ[host]={p:Promise.resolve(),last:0,until:0});const gap=GAP[host]||150;
+  const run=q.p.then(async()=>{const w=Math.max(q.last+gap,q.until)-Date.now();if(w>0)await sleep(w);q.last=Date.now();});q.p=run.catch(()=>{});return run;}
+async function getJSON(url){const u=new URL(url),host=u.host,q=()=>HQ[host];
+  for(let a=0;;a++){await slot(host);const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);let r;
+    try{r=await fetch(url,{signal:ac.signal,cache:'no-store'});}
+    catch(e){clearTimeout(tm);if(a<1){diag(`${host} 연결 실패 → 다시 시도`);await sleep(1500);continue;}diag(`${host}${u.pathname} 연결 실패 (${e.name==='AbortError'?'시간 초과':e.message})`);throw e;}
+    clearTimeout(tm);
+    if((r.status===429||r.status===418)&&a<5){const w=r.status===418?30000*2**Math.min(a,2):Math.min(8000,1000*2**a);q().until=Date.now()+w;diag(`${host} ${r.status} 요청이 너무 많음 → ${Math.round(w/1000)}초 쉬고 다시 시도`);continue;}
+    if(!r.ok){const e=new Error('HTTP '+r.status);e.status=r.status;diag(`${host}${u.pathname} HTTP ${r.status}`);throw e;}
+    return await r.json();}}
 function norm(k){k=k.filter(x=>isFinite(x.t)&&isFinite(x.c)).sort((a,b)=>a.t-b.t);const o=[];for(const x of k){if(o.length&&o[o.length-1].t===x.t)o[o.length-1]=x;else o.push(x);}return o;}
 const EX={
   upbit:{name:'업비트',quote:'KRW',chgL:'전일 대비',
     async markets(){const d=await getJSON('https://api.upbit.com/v1/market/all');const m={};for(const x of d)if(x.market.startsWith('KRW-'))m[x.market.slice(4)]=x.korean_name;return m;},
     async candles(sym,tf,count){let out=[],to='';while(out.length<count){const n=Math.min(200,count-out.length);
       const d=await getJSON(`https://api.upbit.com/v1/candles/${TF[tf].up}?market=KRW-${encodeURIComponent(sym)}&count=${n}`+(to?'&to='+encodeURIComponent(to):''));
-      if(!Array.isArray(d)||!d.length)break;out=out.concat(d);if(d.length<n)break;to=d[d.length-1].candle_date_time_utc+'Z';await sleep(130);}
+      if(!Array.isArray(d)||!d.length)break;out=out.concat(d);if(d.length<n)break;to=d[d.length-1].candle_date_time_utc+'Z';}
       return norm(out.map(x=>({t:Date.parse(x.candle_date_time_utc+'Z')/1000,o:x.opening_price,h:x.high_price,l:x.low_price,c:x.trade_price,v:x.candle_acc_trade_volume})));},
     async tickers(syms){const d=await getJSON('https://api.upbit.com/v1/ticker?markets='+syms.map(s=>'KRW-'+s).join(','));
       return d.map(x=>({sym:x.market.slice(4),p:x.trade_price,chg:x.signed_change_rate,ts:x.trade_timestamp/1000}));},
@@ -573,7 +589,7 @@ function guideNote(v,r,S){const dip=st.strat==='dip',ps=[],sc=Math.round(r.score
   else ps.push(dip?'아직 충분히 빠지지 않았거나 바닥 신호가 부족합니다. 기다리는 구간입니다.':'뚜렷한 추세가 없어 기다리는 구간입니다.');
   return `<div class="vn">${ps.map(x=>`<p>${x}</p>`).join('')}</div>`;}
 function renderSide(){const c=st.coins[st.sym],vd=$('#vd'),tb=$('#sigB'),ev=$('#ev');
-  if(!c||!c.res||!c.S){const h=`<div class="vl">${STRAT[st.strat]} 추천 · ${esc(st.names[st.sym]||st.sym)} ${TF[st.tf].f}</div><div class="vv">계산 중…</div>`;if(h!==st.lastVd){vd.innerHTML=h;st.lastVd=h;}tb.innerHTML='';ev.innerHTML='';st.lastTb=st.lastEv='';return;}
+  if(!c||!c.res||!c.S){const h=`<div class="vl">${STRAT[st.strat]} 추천 · ${esc(st.names[st.sym]||st.sym)} ${TF[st.tf].f}</div><div class="vv">${c&&c.err?'잠시 대기':'계산 중…'}</div>`+(c&&c.err?`<div class="vlv">${c.err===NOT_LISTED?'이 거래소에 없는 코인입니다.':c.err===BUSY?'거래소에 요청이 몰려 기다리는 중입니다. 자동으로 다시 불러옵니다.':'시세 기록을 받지 못했습니다. 자동으로 다시 시도합니다.'}</div>`:'');if(h!==st.lastVd){vd.innerHTML=h;st.lastVd=h;}tb.innerHTML='';ev.innerHTML='';st.lastTb=st.lastEv='';return;}
   const r=c.res,sc=r.score,v=verdict(sc,r.hold),S=c.S;
   const lv=c.live&&isFinite(c.live.score)?c.live:null,lvv=lv?verdict(lv.score,lv.hold):null;
   const vh=`<div class="vl">${STRAT[st.strat]} 추천 · ${esc(st.names[st.sym]||st.sym)} ${TF[st.tf].f} · ${fdate(S.t[S.lc],true)} 마감 봉 기준</div><div class="vv ${v.k}">${v.t}</div>`
@@ -625,21 +641,32 @@ function merge(c,k){const m=new Map(c.k.map(x=>[x.t,x]));for(const x of k)m.set(
 
 async function loadTickers(g){const ex=EX[st.ex];const base=list().filter(s=>BASE.includes(s));
   const d=await ex.tickers(base);if(g!==st.gen)return;d.forEach(applyTick);
-  for(const s of list().filter(s=>!BASE.includes(s))){if(coin(s).err==='거래소에 없음')continue;
-    try{const x=await ex.tickers([s]);if(g!==st.gen)return;x.forEach(applyTick);}catch(e){if(e.status){coin(s).err='거래소에 없음';updCard(s);}}}
+  for(const s of list().filter(s=>!BASE.includes(s))){if(coin(s).err===NOT_LISTED)continue;
+    try{const x=await ex.tickers([s]);if(g!==st.gen)return;x.forEach(applyTick);}catch(e){if(errOf(e)===NOT_LISTED){coin(s).err=NOT_LISTED;updCard(s);}}}
   st.lastUpd=Date.now();}
 const NEED=tf=>tf==='1d'?1500:400;
-async function loadSelected(g){const s=st.sym,c=coin(s);if(!c.k)chartMsg(st.tf==='1d'?'일봉 약 4년치를 불러오는 중…':'차트를 불러오는 중…');
-  try{const k=await EX[st.ex].candles(s,st.tf,NEED(st.tf));if(g!==st.gen||s!==st.sym)return;if(k.length<30)throw new Error('캔들 수가 너무 적습니다');
-    c.k=k;c.err=null;c.dirty=true;CH.reset=true;chartMsg('');recompute();}
-  catch(e){if(g!==st.gen||s!==st.sym)return;if(!c.k)chartMsg(`${st.names[s]||s} 차트를 불러오지 못했습니다 (${e.message||'네트워크 오류'})`,true);}}
-async function refreshSelected(g){const s=st.sym,c=coin(s);if(!c.k)return loadSelected(g);
-  try{const k=await EX[st.ex].candles(s,st.tf,200);if(g!==st.gen||s!==st.sym)return;merge(c,k);}catch(e){}}
-async function scanAll(g){if(st.scanning===g)return;st.scanning=g;
-  try{for(const s of list()){if(g!==st.gen)return;const c=coin(s);if(c.err==='거래소에 없음')continue;if(s===st.sym&&c.k)continue;
-      try{const k=await EX[st.ex].candles(s,st.tf,c.k?200:300);if(g!==st.gen)return;if(c.k)merge(c,k);else{c.k=k;c.dirty=true;}c.err=null;}
-      catch(e){c.err=e.status?'거래소에 없음':'불러오기 실패';updCard(s);}
-      await sleep(170);}
+// 일봉·주봉 긴 기록은 폰에 저장해 두고, 다음에 열 때는 최근 것만 받아서 이어 붙임
+const KC=tf=>tf==='1d'||tf==='1w';
+function ckey(sym){return `k:${st.ex}:${sym}:${st.tf}`;}
+function cacheLoad(sym){if(!KC(st.tf))return null;const d=LS.get(ckey(sym),null);if(!Array.isArray(d)||d.length<200)return null;return d.map(a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4],v:a[5]}));}
+function cacheSave(sym,k){if(!KC(st.tf)||!k||k.length<200)return;const key=ckey(sym);let idx=LS.get('kidx',[]);idx=[key,...idx.filter(x=>x!==key)];
+  while(idx.length>8){try{localStorage.removeItem('csb.'+idx.pop());}catch(e){}}LS.set('kidx',idx);
+  LS.set(key,k.slice(-1600).map(x=>[x.t,x.o,x.h,x.l,x.c,+(+x.v).toPrecision(7)]));}
+async function loadSelected(g){const s=st.sym,c=coin(s),sec=TF[st.tf].sec;
+  if(!c.k||c.k.length<200){const ck=cacheLoad(s);if(ck&&Date.now()/1000-ck[ck.length-1].t<sec*150){c.k=ck;c.dirty=true;CH.reset=true;chartMsg('');recompute();}}
+  const have=c.k&&c.k.length>=200&&Date.now()/1000-c.k[c.k.length-1].t<sec*150&&(!KC(st.tf)||c.k.length>=NEED(st.tf)*.9);
+  if(!c.k)chartMsg(st.tf==='1d'?'일봉 약 4년치를 불러오는 중…':'차트를 불러오는 중…');
+  try{const k=await EX[st.ex].candles(s,st.tf,have?200:NEED(st.tf));if(g!==st.gen||s!==st.sym)return;if(k.length<30)throw new Error('캔들 수가 너무 적습니다');
+    if(have)merge(c,k);else{c.k=k;c.dirty=true;CH.reset=true;}c.err=null;cacheSave(s,c.k);chartMsg('');recompute();updCard(s);}
+  catch(e){if(g!==st.gen||s!==st.sym)return;const why=errOf(e);c.err=c.k?null:why;updCard(s);renderSide();
+    if(!c.k){chartMsg(why===BUSY?'거래소에 요청이 몰려 잠시 기다리는 중입니다. 곧 자동으로 다시 불러옵니다.':`${st.names[s]||s} 차트를 불러오지 못했습니다 (${e.message||'네트워크 오류'}). 곧 자동으로 다시 시도합니다.`,true);
+      if(why!==NOT_LISTED){clearTimeout(st.selRetry);st.selRetry=setTimeout(()=>{if(g===st.gen&&s===st.sym&&!coin(s).k)loadSelected(g);},10000);}}}}
+async function refreshSelected(g){if(document.hidden)return;const s=st.sym,c=coin(s);if(!c.k)return loadSelected(g);
+  try{const k=await EX[st.ex].candles(s,st.tf,200);if(g!==st.gen||s!==st.sym)return;merge(c,k);cacheSave(s,c.k);}catch(e){}}
+async function scanAll(g){if(st.scanning===g||document.hidden)return;st.scanning=g;st.lastScan=Date.now();
+  try{for(const s of list()){if(g!==st.gen)return;const c=coin(s);if(c.err===NOT_LISTED)continue;if(s===st.sym&&c.k)continue;
+      try{const k=await EX[st.ex].candles(s,st.tf,200);if(g!==st.gen)return;if(c.k)merge(c,k);else{c.k=k;c.dirty=true;}c.err=null;updCard(s);}
+      catch(e){c.err=c.k?null:errOf(e);updCard(s);}}
     recompute();}
   finally{if(st.scanning===g)st.scanning=0;}}
 
@@ -663,17 +690,18 @@ function checkVerdict(s,c){if(!c.res||!isFinite(c.res.score))return;const v=verd
   toast(msg,v.includes('매수')?'buy':v.includes('매도')?'sell':'');
   if(st.ntf&&'Notification' in window&&Notification.permission==='granted'){try{new Notification('코인 시그널 보드',{body:msg});}catch(e){}}}
 
-function connectWS(g){const ex=EX[st.ex],syms=list().filter(s=>coin(s).err!=='거래소에 없음');let ws;
+function connectWS(g){const ex=EX[st.ex],syms=list().filter(s=>coin(s).err!==NOT_LISTED);let ws;
   try{ws=new WebSocket(ex.wsUrl(syms,st.sym,st.tf));}catch(e){startPolling(g);setStatus();return;}
   ws.binaryType='arraybuffer';st.ws=ws;const dec=new TextDecoder();
-  ws.onopen=()=>{if(st.ws!==ws)return;try{ex.wsOpen(ws,syms);}catch(e){}st.wsOk=true;st.wsRetry=0;stopPolling();setStatus();};
+  ws.onopen=()=>{if(st.ws!==ws)return;try{ex.wsOpen(ws,syms);}catch(e){}st.wsOk=true;st.wsRetry=0;stopPolling();setStatus();diag(`실시간 연결 성공 (${EX[st.ex].name}, 코인 ${syms.length}개)`);
+    clearInterval(st.ping);if(st.ex==='upbit')st.ping=setInterval(()=>{try{if(ws.readyState===1)ws.send('PING');}catch(e){}},60000);};
   ws.onmessage=e=>{if(st.ws!==ws)return;let m;try{m=JSON.parse(typeof e.data==='string'?e.data:dec.decode(e.data));}catch(_){return;}const t=ex.wsParse(m);if(t)applyTick(t);};
-  ws.onclose=()=>{if(st.ws!==ws)return;st.ws=null;st.wsOk=false;startPolling(g);setStatus();
+  ws.onclose=e=>{if(st.ws!==ws)return;st.ws=null;st.wsOk=false;clearInterval(st.ping);diag(`실시간 연결 끊김 (코드 ${e&&e.code}${e&&e.reason?', '+e.reason:''}) → 5초마다 갱신으로 전환, 다시 연결 시도`);startPolling(g);setStatus();
     const d=Math.min(30000,2000*2**st.wsRetry++);st.wsTimer=setTimeout(()=>{if(g===st.gen&&!st.ws)connectWS(g);},d);};}
 function reconnectWS(){clearTimeout(st.wsTimer);if(st.ws){const w=st.ws;st.ws=null;try{w.close();}catch(e){}}st.wsOk=false;connectWS(st.gen);}
-function startPolling(g){if(st.poll)return;st.poll=setInterval(()=>{if(g!==st.gen)return stopPolling();loadTickers(g).catch(()=>{});},5000);}
+function startPolling(g){if(st.poll)return;st.poll=setInterval(()=>{if(g!==st.gen)return stopPolling();if(document.hidden)return;loadTickers(g).catch(()=>{});},5000);}
 function stopPolling(){clearInterval(st.poll);st.poll=null;}
-function stopLive(){st.timers.forEach(clearInterval);st.timers=[];clearTimeout(st.wsTimer);if(st.ws){const w=st.ws;st.ws=null;try{w.close();}catch(e){}}st.wsOk=false;stopPolling();}
+function stopLive(){st.timers.forEach(clearInterval);st.timers=[];clearInterval(st.ping);clearTimeout(st.wsTimer);if(st.ws){const w=st.ws;st.ws=null;try{w.close();}catch(e){}}st.wsOk=false;stopPolling();}
 
 async function start(){const g=++st.gen;stopLive();st.coins={};st.mks=[];st.lastVd=st.lastTb=st.lastEv='';CH.n=0;CH.reset=true;CH.need=true;
   st.lastSim='';syncControls();renderCards();renderHead();renderSide();renderSim();chartMsg('시세를 불러오는 중…');setStatus();
@@ -684,9 +712,8 @@ async function start(){const g=++st.gen;stopLive();st.coins={};st.mks=[];st.last
   if(g!==st.gen)return;
   if(st.ex==='upbit'&&!st.mkt)EX.upbit.markets().then(m=>{st.mkt=m;let ch=false;for(const s of st.custom)if(m[s]&&!NAMES[s]){st.names[s]=m[s];ch=true;}if(ch&&g===st.gen){renderCards();renderHead();}}).catch(()=>{});
   connectWS(g);setStatus();
-  await loadSelected(g);if(g!==st.gen)return;
-  st.timers.push(setInterval(()=>refreshSelected(g),20000),setInterval(()=>scanAll(g),90000),setInterval(recompute,1500),setInterval(setStatus,1000));
-  scanAll(g);}
+  const first=loadSelected(g);setTimeout(()=>scanAll(g),1500);await first;if(g!==st.gen)return;
+  st.timers.push(setInterval(()=>refreshSelected(g),30000),setInterval(()=>scanAll(g),180000),setInterval(recompute,1500),setInterval(setStatus,1000));}
 
 function selectCoin(s){if(s===st.sym)return;st.sym=s;LS.set('sym',s);$$('.cc').forEach(x=>x.setAttribute('aria-pressed',x.dataset.s===s));
   st.mks=[];st.lastVd=st.lastTb=st.lastEv='';CH.reset=true;CH.n=0;CH.need=true;renderHead();
@@ -727,7 +754,7 @@ $('#ntf').addEventListener('click',async()=>{const b=$('#ntf');
   if(st.ntf&&Notification.permission!=='granted'){try{const p=await Notification.requestPermission();if(p!=='granted'){st.ntf=false;toast('브라우저 알림이 허용되지 않았습니다. 판정이 바뀌면 화면 오른쪽 아래에만 알려 드립니다.','warn');}}catch(e){st.ntf=false;}}
   b.textContent=st.ntf?'브라우저 알림 끄기':'브라우저 알림 켜기';b.setAttribute('aria-pressed',st.ntf);
   if(st.ntf)toast('종합 판단이 바뀌면 브라우저 알림으로도 알려 드립니다.');});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&st.gen){if(!st.ws)reconnectWS();refreshSelected(st.gen);}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&st.gen){if(!st.ws)reconnectWS();refreshSelected(st.gen);if(Date.now()-(st.lastScan||0)>120000)scanAll(st.gen);}});
 
 // ===================== 차트 =====================
 const CH={cv:$('#cv'),ctx:null,W:0,H:0,dpr:1,view:{end:0,count:120},n:0,hover:null,drag:null,ptr:new Map(),pinch:null,need:true,reset:true,geo:null,lgKey:'',col:null};
@@ -883,7 +910,7 @@ document.querySelector('.zoom').addEventListener('click',e=>{const b=e.target.cl
   if(z==='fit'){resetView();CH.need=true;}else zoomTo(CH.view.count*(z==='in'?.75:1.33),CH.geo.pw-CH.geo.bw);});
 
 // ---------- 휴대폰 앱(홈 화면 설치 · 자동 업데이트) ----------
-const APP_VER='2026.12.08-1';
+const APP_VER='2026.12.08-2';
 $('#verLine').textContent='앱 버전 '+APP_VER;
 if(/^https?:$/.test(location.protocol)){
   const showUpd=note=>{if($('#upd'))return;const d=document.createElement('div');d.id='upd';d.className='toast upd';
