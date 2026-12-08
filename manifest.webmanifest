@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "코인 시그널 보드",
+  "short_name": "코인시그널",
+  "description": "업비트·바이낸스 실시간 시세와 기술적 지표로 계산한 매수·매도 추천",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#101418",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
