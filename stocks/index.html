@@ -221,7 +221,7 @@ button,select,input{font:inherit;color:inherit}
 
 <script>
 {
-const APP_VER='2026.12.09-s5';
+const APP_VER='2026.12.09-s6';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -229,7 +229,8 @@ const LS={get(k,d){try{const v=localStorage.getItem('sv.'+k);return v==null?d:JS
 
 // ---------- 기본 종목 ----------
 const KO={NVDA:'엔비디아',MSFT:'마이크로소프트',AMZN:'아마존',GOOGL:'알파벳(구글)',META:'메타',ORCL:'오라클',AAPL:'애플',AVGO:'브로드컴',TSLA:'테슬라',NFLX:'넷플릭스',COST:'코스트코',TSM:'TSMC',AMD:'AMD',ASML:'ASML',MU:'마이크론',AMAT:'어플라이드 머티리얼즈',LRCX:'램리서치',KLAC:'KLA',QCOM:'퀄컴','BRK.B':'버크셔 해서웨이',JPM:'JP모건',CVX:'셰브론',COP:'코노코필립스',KO:'코카콜라',ABBV:'애브비',AMGN:'암젠',MO:'알트리아',PEP:'펩시코',VZ:'버라이즌',LMT:'록히드마틴',HD:'홈디포',
-  CRWD:'크라우드스트라이크',PANW:'팔로알토 네트웍스',FTNT:'포티넷',ZS:'지스케일러',NET:'클라우드플레어',S:'센티넬원',OKTA:'옥타',QLYS:'퀄리스',TENB:'테너블',VRNS:'바로니스',RBRK:'루브릭',FFIV:'F5',CHKP:'체크포인트',CSCO:'시스코',AKAM:'아카마이',NTSK:'넷스코프'};
+  CRWD:'크라우드스트라이크',PANW:'팔로알토 네트웍스',FTNT:'포티넷',ZS:'지스케일러',NET:'클라우드플레어',S:'센티넬원',OKTA:'옥타',QLYS:'퀄리스',TENB:'테너블',VRNS:'바로니스',RBRK:'루브릭',FFIV:'F5',CHKP:'체크포인트',CSCO:'시스코',AKAM:'아카마이',NTSK:'넷스코프',
+  PLTR:'팔란티어',NOW:'서비스나우',CRM:'세일즈포스'};
 // ETF 대표 보유 종목(2026년 기준 근사, 실제 비중은 운용사 공시와 다를 수 있음)
 const ETF={QQQ:{n:'나스닥100',h:['NVDA','MSFT','AAPL','AMZN','AVGO','META','GOOGL','TSLA','NFLX','COST']},
   VOO:{n:'S&P500',h:['NVDA','MSFT','AAPL','AMZN','META','AVGO','GOOGL','TSLA','BRK.B','JPM']},
@@ -483,7 +484,7 @@ chartRO=new ResizeObserver(()=>{CHN.need=true;});chartRO.observe($('#charts'));
 // ---------- 주가 차트 (트레이딩뷰) ----------
 const TVX={NVDA:'NASDAQ',MSFT:'NASDAQ',AMZN:'NASDAQ',GOOGL:'NASDAQ',META:'NASDAQ',AAPL:'NASDAQ',AVGO:'NASDAQ',TSLA:'NASDAQ',NFLX:'NASDAQ',COST:'NASDAQ',AMD:'NASDAQ',ASML:'NASDAQ',MU:'NASDAQ',AMAT:'NASDAQ',LRCX:'NASDAQ',KLAC:'NASDAQ',QCOM:'NASDAQ',PEP:'NASDAQ',AMGN:'NASDAQ',
   ORCL:'NYSE',TSM:'NYSE','BRK.B':'NYSE',JPM:'NYSE',CVX:'NYSE',COP:'NYSE',KO:'NYSE',ABBV:'NYSE',MO:'NYSE',VZ:'NYSE',LMT:'NYSE',HD:'NYSE',QQQ:'NASDAQ',SMH:'NASDAQ',VOO:'AMEX',SCHD:'AMEX',
-  CRWD:'NASDAQ',PANW:'NASDAQ',FTNT:'NASDAQ',ZS:'NASDAQ',NET:'NYSE',S:'NYSE',OKTA:'NASDAQ',QLYS:'NASDAQ',TENB:'NASDAQ',VRNS:'NASDAQ',RBRK:'NYSE',FFIV:'NASDAQ',CHKP:'NASDAQ',CSCO:'NASDAQ',AKAM:'NASDAQ',NTSK:'NASDAQ',CIBR:'NASDAQ',HACK:'AMEX',BUG:'NASDAQ'};
+  CRWD:'NASDAQ',PANW:'NASDAQ',FTNT:'NASDAQ',ZS:'NASDAQ',NET:'NYSE',S:'NYSE',OKTA:'NASDAQ',QLYS:'NASDAQ',TENB:'NASDAQ',VRNS:'NASDAQ',RBRK:'NYSE',FFIV:'NASDAQ',CHKP:'NASDAQ',CSCO:'NASDAQ',AKAM:'NASDAQ',NTSK:'NASDAQ',CIBR:'NASDAQ',HACK:'AMEX',BUG:'NASDAQ',PLTR:'NASDAQ',NOW:'NYSE',CRM:'NYSE'};
 function saveEx(s,r){const e=String(r&&r.exchange||'');const x=/NASDAQ/i.test(e)?'NASDAQ':/ARCA|NYSE MKT|NYSE AMERICAN|AMEX/i.test(e)?'AMEX':/NEW YORK|NYSE/i.test(e)?'NYSE':'';if(x&&st.ex[s]!==x){st.ex[s]=x;LS.set('exch',st.ex);}}
 function tvSym(s){const x=TVX[s]||st.ex[s];return x?x+':'+s:s;}
 const darkMQ=matchMedia('(prefers-color-scheme: dark)');let tvCur='';
