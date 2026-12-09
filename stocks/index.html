@@ -221,19 +221,21 @@ button,select,input{font:inherit;color:inherit}
 
 <script>
 {
-const APP_VER='2026.12.09-s4';
+const APP_VER='2026.12.09-s5';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const LS={get(k,d){try{const v=localStorage.getItem('sv.'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('sv.'+k,JSON.stringify(v));return true;}catch(e){return false;}},del(k){try{localStorage.removeItem('sv.'+k);}catch(e){}}};
 
 // ---------- 기본 종목 ----------
-const KO={NVDA:'엔비디아',MSFT:'마이크로소프트',AMZN:'아마존',GOOGL:'알파벳(구글)',META:'메타',ORCL:'오라클',AAPL:'애플',AVGO:'브로드컴',TSLA:'테슬라',NFLX:'넷플릭스',COST:'코스트코',TSM:'TSMC',AMD:'AMD',ASML:'ASML',MU:'마이크론',AMAT:'어플라이드 머티리얼즈',LRCX:'램리서치',KLAC:'KLA',QCOM:'퀄컴','BRK.B':'버크셔 해서웨이',JPM:'JP모건',CVX:'셰브론',COP:'코노코필립스',KO:'코카콜라',ABBV:'애브비',AMGN:'암젠',MO:'알트리아',PEP:'펩시코',VZ:'버라이즌',LMT:'록히드마틴',HD:'홈디포'};
+const KO={NVDA:'엔비디아',MSFT:'마이크로소프트',AMZN:'아마존',GOOGL:'알파벳(구글)',META:'메타',ORCL:'오라클',AAPL:'애플',AVGO:'브로드컴',TSLA:'테슬라',NFLX:'넷플릭스',COST:'코스트코',TSM:'TSMC',AMD:'AMD',ASML:'ASML',MU:'마이크론',AMAT:'어플라이드 머티리얼즈',LRCX:'램리서치',KLAC:'KLA',QCOM:'퀄컴','BRK.B':'버크셔 해서웨이',JPM:'JP모건',CVX:'셰브론',COP:'코노코필립스',KO:'코카콜라',ABBV:'애브비',AMGN:'암젠',MO:'알트리아',PEP:'펩시코',VZ:'버라이즌',LMT:'록히드마틴',HD:'홈디포',
+  CRWD:'크라우드스트라이크',PANW:'팔로알토 네트웍스',FTNT:'포티넷',ZS:'지스케일러',NET:'클라우드플레어',S:'센티넬원',OKTA:'옥타',QLYS:'퀄리스',TENB:'테너블',VRNS:'바로니스',RBRK:'루브릭',FFIV:'F5',CHKP:'체크포인트',CSCO:'시스코',AKAM:'아카마이',NTSK:'넷스코프'};
 // ETF 대표 보유 종목(2026년 기준 근사, 실제 비중은 운용사 공시와 다를 수 있음)
 const ETF={QQQ:{n:'나스닥100',h:['NVDA','MSFT','AAPL','AMZN','AVGO','META','GOOGL','TSLA','NFLX','COST']},
   VOO:{n:'S&P500',h:['NVDA','MSFT','AAPL','AMZN','META','AVGO','GOOGL','TSLA','BRK.B','JPM']},
   SMH:{n:'반도체',h:['NVDA','TSM','AVGO','AMD','ASML','MU','AMAT','LRCX','KLAC','QCOM']},
-  SCHD:{n:'배당',h:['CVX','COP','KO','ABBV','AMGN','MO','PEP','VZ','LMT','HD']}};
+  SCHD:{n:'배당',h:['CVX','COP','KO','ABBV','AMGN','MO','PEP','VZ','LMT','HD']},
+  CIBR:{n:'사이버보안',h:['PANW','CRWD','CSCO','AVGO','FTNT','OKTA','ZS','NET','RBRK','FFIV'],w:[7.83,7.74,7.21,6.90,6.57,4.58,4.56,3.99,2.84,2.81],asof:'2026.11.24'}};
 const DEF_LIST=[...['NVDA','MSFT','AMZN','GOOGL','META','ORCL'].map(s=>({s,etf:false})),...['QQQ','VOO','SMH','SCHD'].map(s=>({s,etf:true}))];
 
 // ---------- 상태 ----------
@@ -387,7 +389,8 @@ const ED=[
 ];
 function analyzeETF(s){const info=ETF[s],self=derive(s,true)||{s,P:st.d[s]&&st.d[s].q?st.d[s].q.c:NaN,dd:NaN};
   const hs=[];if(info)for(const h of info.h){const a=derive(h,false);if(!a)continue;const r=scoreOf(a,SD);hs.push({h,a,mc:a.mc,val:r.val,q:scoreOf(a,SD,'실적').score});}
-  const tot=hs.reduce((t,x)=>t+(isFinite(x.mc)?x.mc:0),0),eq=1/Math.max(1,hs.length);for(const x of hs)x.w=tot>0&&isFinite(x.mc)?x.mc/tot:eq;
+  const wi=info&&info.w?Object.fromEntries(info.h.map((h,i)=>[h,info.w[i]])):null,eq=1/Math.max(1,hs.length);
+  const tot=wi?hs.reduce((t,x)=>t+(wi[x.h]||0),0):hs.reduce((t,x)=>t+(isFinite(x.mc)?x.mc:0),0);for(const x of hs)x.w=wi?(tot>0?(wi[x.h]||0)/tot:eq):(tot>0&&isFinite(x.mc)?x.mc/tot:eq);
   const wavg=f=>{let w=0,s2=0;for(const x of hs){const v=f(x);if(isFinite(v)){w+=x.w;s2+=x.w*v;}}return w>.3?s2/w:NaN;};
   const e={s,self,hs,known:!!info,val:wavg(x=>x.val),qual:wavg(x=>x.q),ratio:wavg(x=>x.a.per>0&&x.a.peMed>0?x.a.per/x.a.peMed:NaN)};
   let mc=0,ip=0;for(const x of hs){if(x.a.per>0&&isFinite(x.mc)){mc+=x.mc;ip+=x.mc/x.a.per;}}e.aggPer=ip>0?mc/ip:NaN;return e;}
@@ -437,7 +440,7 @@ function renderMain(it,ev){const s=it.s,d=st.d[s]||{},q=d.q;
   if(th!==st.lastTb){$('#sigB').innerHTML=th||'<tr><td colspan="3" class="empty">자료를 불러오면 항목별 판단이 나옵니다.</td></tr>';st.lastTb=th;}
   // 차트·ETF
   $('#charts').hidden=!!it.etf;$('#etfBox').hidden=!it.etf;
-  if(it.etf&&ev){const e=ev.e;$('#etfNote').textContent=e.known?'대표 보유 종목 10개 · 시가총액 비중으로 추정 (실제 비중과 다를 수 있음)':'보유 종목 목록이 없는 ETF';
+  if(it.etf&&ev){const e=ev.e;$('#etfNote').textContent=!e.known?'보유 종목 목록이 없는 ETF':ETF[it.s].w?`상위 보유 종목 10개 · 공시 비중 기준 (${ETF[it.s].asof})`:'대표 보유 종목 10개 · 시가총액 비중으로 추정 (실제 비중과 다를 수 있음)';
     const hb=e.hs.length?e.hs.slice().sort((x,y)=>y.w-x.w).map(x=>{const v=isFinite(x.val)?(x.val>=30?['저평가','b1']:x.val<=-30?['고평가','s1']:['적정','n']):['-','n'];
       return `<tr><td><b>${esc(x.h)}</b> <span style="color:var(--sub)">${esc(nameOf(x.h))}</span></td><td>${(x.w*100).toFixed(1)}%</td><td>${fx(x.a.per)}</td><td>${fx(x.a.peMed)}</td><td>${x.a.per>0&&x.a.peMed>0?fx(x.a.per/x.a.peMed,2)+'배':'-'}</td><td><span class="vc ${v[1]}">${v[0]}</span></td></tr>`;}).join(''):`<tr><td colspan="6" class="empty">${e.known?'보유 종목 재무 자료를 받는 중입니다…':'보유 종목 정보가 없습니다.'}</td></tr>`;
     if(hb!==st.lastHb){$('#holdB').innerHTML=hb;st.lastHb=hb;}}
@@ -479,7 +482,8 @@ chartRO=new ResizeObserver(()=>{CHN.need=true;});chartRO.observe($('#charts'));
 // ---------- 주기 갱신 ----------
 // ---------- 주가 차트 (트레이딩뷰) ----------
 const TVX={NVDA:'NASDAQ',MSFT:'NASDAQ',AMZN:'NASDAQ',GOOGL:'NASDAQ',META:'NASDAQ',AAPL:'NASDAQ',AVGO:'NASDAQ',TSLA:'NASDAQ',NFLX:'NASDAQ',COST:'NASDAQ',AMD:'NASDAQ',ASML:'NASDAQ',MU:'NASDAQ',AMAT:'NASDAQ',LRCX:'NASDAQ',KLAC:'NASDAQ',QCOM:'NASDAQ',PEP:'NASDAQ',AMGN:'NASDAQ',
-  ORCL:'NYSE',TSM:'NYSE','BRK.B':'NYSE',JPM:'NYSE',CVX:'NYSE',COP:'NYSE',KO:'NYSE',ABBV:'NYSE',MO:'NYSE',VZ:'NYSE',LMT:'NYSE',HD:'NYSE',QQQ:'NASDAQ',SMH:'NASDAQ',VOO:'AMEX',SCHD:'AMEX'};
+  ORCL:'NYSE',TSM:'NYSE','BRK.B':'NYSE',JPM:'NYSE',CVX:'NYSE',COP:'NYSE',KO:'NYSE',ABBV:'NYSE',MO:'NYSE',VZ:'NYSE',LMT:'NYSE',HD:'NYSE',QQQ:'NASDAQ',SMH:'NASDAQ',VOO:'AMEX',SCHD:'AMEX',
+  CRWD:'NASDAQ',PANW:'NASDAQ',FTNT:'NASDAQ',ZS:'NASDAQ',NET:'NYSE',S:'NYSE',OKTA:'NASDAQ',QLYS:'NASDAQ',TENB:'NASDAQ',VRNS:'NASDAQ',RBRK:'NYSE',FFIV:'NASDAQ',CHKP:'NASDAQ',CSCO:'NASDAQ',AKAM:'NASDAQ',NTSK:'NASDAQ',CIBR:'NASDAQ',HACK:'AMEX',BUG:'NASDAQ'};
 function saveEx(s,r){const e=String(r&&r.exchange||'');const x=/NASDAQ/i.test(e)?'NASDAQ':/ARCA|NYSE MKT|NYSE AMERICAN|AMEX/i.test(e)?'AMEX':/NEW YORK|NYSE/i.test(e)?'NYSE':'';if(x&&st.ex[s]!==x){st.ex[s]=x;LS.set('exch',st.ex);}}
 function tvSym(s){const x=TVX[s]||st.ex[s];return x?x+':'+s:s;}
 const darkMQ=matchMedia('(prefers-color-scheme: dark)');let tvCur='';
@@ -510,7 +514,8 @@ $('#addF').addEventListener('submit',async e=>{e.preventDefault();const inp=$('#
   if(!st.key){toast('먼저 API 키를 넣어 주세요.','warn');return;}if(st.list.some(x=>x.s===s)){inp.value='';select(s);return;}
   inp.disabled=true;try{await loadQuote(s);let etf=false;try{const r=await fh('/stock/profile2',{symbol:s});if(r&&r.name){st.names[s]=r.name;LS.set('names',st.names);saveEx(s,r);}else etf=true;}catch(_){}
     if(ETF[s])etf=true;st.list.push({s,etf});LS.set('list',st.list);renderCards();select(s);try{if(st.ws&&st.wsOk)st.ws.send(JSON.stringify({type:'subscribe',symbol:s}));}catch(_){}
-    toast(`${nameOf(s)}${etf?' (ETF)':''}를 추가했습니다. 재무 자료를 받는 중입니다.`);try{await loadMetric(s);}catch(_){}if(!etf){try{await loadEarn(s);}catch(_){}}st.dirty=true;}
+    toast(`${nameOf(s)}${etf?' (ETF)':''}를 추가했습니다. 재무 자료를 받는 중입니다.`);try{await loadMetric(s);}catch(_){}if(!etf){try{await loadEarn(s);}catch(_){}}st.dirty=true;
+    if(etf&&ETF[s])for(const h of ETF[s].h){if(D(h).m)continue;try{await loadMetric(h);}catch(_){}st.dirty=true;}}
   catch(err){toast(`${s}를 찾지 못했습니다. 미국 종목 기호(예: AAPL)를 확인해 주세요.`,'warn');}
   finally{const i2=$('#addI');if(i2){i2.disabled=false;i2.value='';}}});
 $('#sigB').addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;if(e.target.checked)st.off.delete(k);else st.off.add(k);LS.set('off',[...st.off]);st.lastTb='';st.dirty=true;tick();});
