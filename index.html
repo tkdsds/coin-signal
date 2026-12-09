@@ -77,11 +77,12 @@ button,select,input{font:inherit;color:inherit}
 .cc .vc{justify-self:start;margin-top:4px}
 .rm{position:absolute;top:5px;right:6px;width:24px;height:24px;display:grid;place-items:center;border-radius:6px;color:var(--sub);font-size:16px;line-height:1}
 .rm:hover{background:var(--soft);color:var(--ink)}
-.add{flex:0 0 auto;display:flex;align-items:center;gap:6px;border:1px dashed var(--line);border-radius:12px;padding:8px 10px}
-.add input{width:150px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px;background:var(--bg);min-height:40px}
-.add input::placeholder{font-size:14px}
+.add{display:flex;gap:6px;margin:0 0 10px;max-width:420px}
+.add input{flex:1 1 auto;border:1px solid var(--line);border-radius:9px;padding:0 12px;font-size:16px;background:var(--bg);min-height:42px;text-transform:uppercase}
+.add input::placeholder{font-size:14px;text-transform:none}
 </style>
 <div class="sh"><b>코인 스캐너</b><span id="scanNote"></span></div>
+<form class="add" id="addF"><input id="addI" placeholder="코인 추가 (예: PEPE)" maxlength="12" aria-label="추가할 코인 심볼" autocomplete="off" autocapitalize="characters" enterkeyhint="done"><button class="btn" type="submit">추가</button></form>
 <div class="cards" id="cards"></div>
 </section>
 
@@ -581,8 +582,7 @@ function syncControls(){
   $('#mk').value=st.mk;$$('#simSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===st.simP));
   $('#scanNote').textContent=`${EX[st.ex].name} ${quote()} · ${TF[st.tf].f} · ${STRAT[st.strat]} 기준 추천 · 카드를 누르면 아래 차트가 바뀝니다`;}
 function renderCards(){
-  $('#cards').innerHTML=list().map(s=>{const custom=!BASE.includes(s);return `<button class="cc" type="button" data-s="${esc(s)}" aria-pressed="${s===st.sym}"><span class="cn">${esc(st.names[s]||s)}<small>${esc(s)}</small></span><span class="cp num" data-f="p">-</span><span class="num cg" data-f="c">-</span><span class="vc n" data-f="v">계산 중</span>${custom?`<span class="rm" data-rm="${esc(s)}" role="button" aria-label="${esc(s)} 목록에서 빼기">×</span>`:''}</button>`;}).join('')
-   +`<form class="add" id="addF"><input id="addI" placeholder="코인 추가 (예: PEPE)" maxlength="12" aria-label="추가할 코인 심볼" autocomplete="off" autocapitalize="characters"><button class="btn" type="submit">추가</button></form>`;
+  $('#cards').innerHTML=list().map(s=>{const custom=!BASE.includes(s);return `<button class="cc" type="button" data-s="${esc(s)}" aria-pressed="${s===st.sym}"><span class="cn">${esc(st.names[s]||s)}<small>${esc(s)}</small></span><span class="cp num" data-f="p">-</span><span class="num cg" data-f="c">-</span><span class="vc n" data-f="v">계산 중</span>${custom?`<span class="rm" data-rm="${esc(s)}" role="button" aria-label="${esc(s)} 목록에서 빼기">×</span>`:''}</button>`;}).join('');
   list().forEach(updCard);}
 function updCard(s){const el=document.querySelector(`.cc[data-s="${s}"]`);if(!el)return;const c=coin(s);
   el.querySelector('[data-f=p]').textContent=fmtP(c.p);const cg=el.querySelector('[data-f=c]');cg.textContent=pct(c.chg);cg.className='num cg '+cls(c.chg);
@@ -758,7 +758,7 @@ $('#simSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(
 $('#sigB').addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;if(e.target.checked)st.off.delete(k);else st.off.add(k);LS.set('off',[...st.off]);
   for(const s of list()){const c=st.coins[s];if(c&&c.k)c.dirty=true;}recompute();});
 $('#cards').addEventListener('click',e=>{const rm=e.target.closest('[data-rm]');if(rm){e.preventDefault();removeCoin(rm.dataset.rm);return;}const b=e.target.closest('.cc');if(b)selectCoin(b.dataset.s);});
-$('#cards').addEventListener('submit',async e=>{e.preventDefault();const inp=$('#addI');const s=inp.value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!s)return;
+$('#addF').addEventListener('submit',async e=>{e.preventDefault();const inp=$('#addI');const s=inp.value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!s)return;
   if(list().includes(s)){inp.value='';selectCoin(s);return;}
   if(st.ex==='upbit'&&st.mkt&&!st.mkt[s]){toast(`업비트 원화 마켓에 ${s} 코인이 없습니다.`,'warn');return;}
   inp.disabled=true;const g=st.gen;
@@ -933,7 +933,7 @@ document.querySelector('.zoom').addEventListener('click',e=>{const b=e.target.cl
   if(z==='fit'){resetView();CH.need=true;}else zoomTo(CH.view.count*(z==='in'?.75:1.33),CH.geo.pw-CH.geo.bw);});
 
 // ---------- 휴대폰 앱(홈 화면 설치 · 자동 업데이트) ----------
-const APP_VER='2026.12.09-1';
+const APP_VER='2026.12.09-2';
 $('#verLine').textContent='앱 버전 '+APP_VER;
 if(/^https?:$/.test(location.protocol)){
   const showUpd=note=>{if($('#upd'))return;const d=document.createElement('div');d.id='upd';d.className='toast upd';

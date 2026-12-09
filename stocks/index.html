@@ -88,11 +88,12 @@ button,select,input{font:inherit;color:inherit}
 .cc .vc{justify-self:start;margin-top:4px}
 .tag{font-size:11.5px;font-weight:700;color:var(--sub);border:1px solid var(--line);border-radius:5px;padding:0 5px;margin-left:6px;vertical-align:1px}
 .rm{position:absolute;top:5px;right:6px;width:24px;height:24px;display:grid;place-items:center;border-radius:6px;color:var(--sub);font-size:16px}
-.add{flex:0 0 auto;display:flex;align-items:center;gap:6px;border:1px dashed var(--line);border-radius:12px;padding:8px 10px}
-.add input{width:160px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px;background:var(--bg);min-height:40px;text-transform:uppercase}
+.add{display:flex;gap:6px;margin:0 0 10px;max-width:420px}
+.add input{flex:1 1 auto;border:1px solid var(--line);border-radius:9px;padding:0 12px;font-size:16px;background:var(--bg);min-height:42px;text-transform:uppercase}
 .add input::placeholder{font-size:14px;text-transform:none}
 </style>
 <div class="sh"><b>관심 종목</b><span>미국 주식·ETF · 카드를 누르면 아래 분석이 바뀝니다</span></div>
+<form class="add" id="addF"><input id="addI" placeholder="종목 추가 (예: AAPL, TSLA)" maxlength="10" aria-label="추가할 미국 종목 기호" autocomplete="off" enterkeyhint="done"><button class="btn" type="submit">추가</button></form>
 <div class="cards" id="cards"></div>
 </section>
 
@@ -211,7 +212,7 @@ button,select,input{font:inherit;color:inherit}
 
 <script>
 {
-const APP_VER='2026.12.09-s1';
+const APP_VER='2026.12.09-s2';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -388,8 +389,7 @@ function evaluate(it){if(it.etf){const e=analyzeETF(it.s),r=scoreOf(e,ED);return
 
 // ---------- 렌더 ----------
 const SIG={'1':['강한 매수','b2'],'0.5':['매수','b1'],'0':['보통','n'],'-0.5':['매도','s1'],'-1':['강한 매도','s2']};
-function renderCards(){$('#cards').innerHTML=st.list.map(it=>{return `<button class="cc" type="button" data-s="${esc(it.s)}" aria-pressed="${it.s===st.sel}"><span class="cn">${esc(nameOf(it.s))}<small>${esc(it.s)}</small>${it.etf?'<span class="tag">ETF</span>':''}</span><span class="cp num" data-f="p">-</span><span class="cg num" data-f="c">-</span><span class="vc n" data-f="v">${st.key?'불러오는 중':'키 필요'}</span>${st.list.length>1?`<span class="rm" data-rm="${esc(it.s)}" role="button" aria-label="${esc(it.s)} 빼기">×</span>`:''}</button>`;}).join('')
-  +`<form class="add" id="addF"><input id="addI" placeholder="종목 추가 (예: AAPL)" maxlength="10" aria-label="추가할 미국 종목 기호" autocomplete="off"><button class="btn" type="submit">추가</button></form>`;st.last={};}
+function renderCards(){$('#cards').innerHTML=st.list.map(it=>{return `<button class="cc" type="button" data-s="${esc(it.s)}" aria-pressed="${it.s===st.sel}"><span class="cn">${esc(nameOf(it.s))}<small>${esc(it.s)}</small>${it.etf?'<span class="tag">ETF</span>':''}</span><span class="cp num" data-f="p">-</span><span class="cg num" data-f="c">-</span><span class="vc n" data-f="v">${st.key?'불러오는 중':'키 필요'}</span>${st.list.length>1?`<span class="rm" data-rm="${esc(it.s)}" role="button" aria-label="${esc(it.s)} 빼기">×</span>`:''}</button>`;}).join('');st.last={};}
 function updCard(it,ev){const el=document.querySelector(`.cc[data-s="${CSS.escape(it.s)}"]`);if(!el)return;const d=st.d[it.s]||{},q=d.q;
   const p=q?usd(q.c):'-',c=q&&q.pc>0?q.c/q.pc-1:NaN,v=ev&&isFinite(ev.score)?verdict(ev.score,ev.warn):null;
   const txt=d.err&&!q?d.err:v?(v.held?'관망 · 실적 꺾임':`${v.t} ${ev.score>=0?'+':''}${Math.round(ev.score)}`):st.key?'불러오는 중':'키 필요';
@@ -479,7 +479,7 @@ setInterval(tick,1000);
 function select(s){if(s===st.sel)return;st.sel=s;LS.set('sel',s);$$('.cc').forEach(x=>x.setAttribute('aria-pressed',x.dataset.s===s));st.lastVd=st.lastTb=st.lastFacts=st.lastHb='';CHN.a=null;st.dirty=true;tick();}
 $('#cards').addEventListener('click',e=>{const rm=e.target.closest('[data-rm]');if(rm){e.preventDefault();const s=rm.dataset.rm;st.list=st.list.filter(x=>x.s!==s);LS.set('list',st.list);try{if(st.ws&&st.wsOk)st.ws.send(JSON.stringify({type:'unsubscribe',symbol:s}));}catch(_){}if(st.sel===s)st.sel=st.list[0].s;renderCards();st.dirty=true;return;}
   const b=e.target.closest('.cc');if(b)select(b.dataset.s);});
-$('#cards').addEventListener('submit',async e=>{e.preventDefault();const inp=$('#addI');const s=inp.value.toUpperCase().replace(/[^A-Z0-9.\-]/g,'');if(!s)return;
+$('#addF').addEventListener('submit',async e=>{e.preventDefault();const inp=$('#addI');const s=inp.value.toUpperCase().replace(/[^A-Z0-9.\-]/g,'');if(!s)return;
   if(!st.key){toast('먼저 API 키를 넣어 주세요.','warn');return;}if(st.list.some(x=>x.s===s)){inp.value='';select(s);return;}
   inp.disabled=true;try{await loadQuote(s);let etf=false;try{const r=await fh('/stock/profile2',{symbol:s});if(r&&r.name){st.names[s]=r.name;LS.set('names',st.names);}else etf=true;}catch(_){}
     if(ETF[s])etf=true;st.list.push({s,etf});LS.set('list',st.list);renderCards();select(s);try{if(st.ws&&st.wsOk)st.ws.send(JSON.stringify({type:'subscribe',symbol:s}));}catch(_){}
