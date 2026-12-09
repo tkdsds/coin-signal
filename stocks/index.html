@@ -149,12 +149,19 @@ button,select,input{font:inherit;color:inherit}
 .hold th:first-child,.hold td:first-child{text-align:left}
 .scroll{overflow-x:auto}
 .empty{color:var(--sub);font-size:14px;padding:16px 0}
+.tvw{position:relative;height:440px;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:4px 0 18px;background:var(--bg)}
+.tvw .tradingview-widget-container{height:100%;width:100%}.tvw .tradingview-widget-container__widget{height:calc(100% - 22px);width:100%}
+.tvw .tradingview-widget-copyright{height:22px;line-height:22px;font-size:11px;text-align:right;padding:0 10px;color:var(--sub)}.tvw .tradingview-widget-copyright a{color:var(--sub)}
+.tvw .figmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+@media(max-width:600px){.tvw{height:380px}}
 @media(max-width:600px){.head h1{font-size:23px}.vv{font-size:38px}.fig{height:220px}}
 </style>
 <section class="mainc">
   <div class="head"><h1 id="hName">-</h1><div class="pxr"><span class="px num" id="hPx">-</span><span class="pc num" id="hPc"></span><span class="krw num" id="hKrw"></span></div><div class="meta" id="hMeta"></div></div>
   <div class="vd" id="vd"><div class="vl">추천</div><div class="vv">불러오는 중…</div></div>
   <dl class="facts" id="facts"></dl>
+  <h2 class="h2">주가 차트 <span>트레이딩뷰 차트 · 위쪽에서 봉 간격(일·주·월), 아래쪽에서 기간을 고를 수 있어요</span></h2>
+  <div class="tvw" id="tvBox"><div class="figmsg">차트 불러오는 중…</div></div>
   <div id="charts">
     <h2 class="h2">PER 5년 밴드 <span>분기별 PER과 5년 중앙값·25~75% 구간</span></h2>
     <div class="fig"><canvas id="cvPe" aria-label="분기별 PER 추이"></canvas><div class="figmsg" id="mPe" hidden></div></div>
@@ -214,7 +221,7 @@ button,select,input{font:inherit;color:inherit}
 
 <script>
 {
-const APP_VER='2026.12.09-s3';
+const APP_VER='2026.12.09-s4';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -230,7 +237,7 @@ const ETF={QQQ:{n:'나스닥100',h:['NVDA','MSFT','AAPL','AMZN','AVGO','META','G
 const DEF_LIST=[...['NVDA','MSFT','AMZN','GOOGL','META','ORCL'].map(s=>({s,etf:false})),...['QQQ','VOO','SMH','SCHD'].map(s=>({s,etf:true}))];
 
 // ---------- 상태 ----------
-const st={key:LS.get('key',''),list:LS.get('list',null)||DEF_LIST,sel:LS.get('sel','NVDA'),off:new Set(LS.get('off',[])),d:{},names:LS.get('names',{}),krw:NaN,ws:null,wsOk:false,wsRetry:0,dirty:true,last:{}};
+const st={key:LS.get('key',''),list:LS.get('list',null)||DEF_LIST,sel:LS.get('sel','NVDA'),off:new Set(LS.get('off',[])),d:{},names:LS.get('names',{}),ex:LS.get('exch',{}),krw:NaN,ws:null,wsOk:false,wsRetry:0,dirty:true,last:{}};
 if(!Array.isArray(st.list)||!st.list.length)st.list=DEF_LIST;
 if(!st.list.some(x=>x.s===st.sel))st.sel=st.list[0].s;
 const D=s=>st.d[s]||(st.d[s]={q:null,m:null,e:null,err:null});
@@ -286,7 +293,7 @@ async function loadMetric(s,force){const c=LS.get('m:'+s,null);if(c&&!force&&Dat
 async function loadEarn(s,force){const c=LS.get('e:'+s,null);if(c&&!force&&Date.now()-c.at<DAY){D(s).e=c.d;return;}
   const r=await fh('/stock/earnings',{symbol:s});const d=(Array.isArray(r)?r:[]).filter(x=>isFinite(x.actual)&&isFinite(x.estimate)).slice(0,4);D(s).e=d;LS.set('e:'+s,{at:Date.now(),d});}
 async function loadQuote(s){const r=await fh('/quote',{symbol:s});if(!r||!(+r.c>0||+r.pc>0)){const e=new Error('시세 없음');e.status=404;throw e;}D(s).q={c:+r.c||+r.pc,pc:+r.pc||+r.c,t:+r.t};st.lastQ=Date.now();st.dirty=true;return r;}
-async function loadName(s){if(KO[s]||ETF[s]||st.names[s])return;try{const r=await fh('/stock/profile2',{symbol:s});if(r&&r.name){st.names[s]=r.name;LS.set('names',st.names);renderCards();}}catch(e){}}
+async function loadName(s){if(KO[s]||ETF[s]||st.names[s])return;try{const r=await fh('/stock/profile2',{symbol:s});if(r&&r.name){st.names[s]=r.name;LS.set('names',st.names);saveEx(s,r);renderCards();}}catch(e){}}
 async function loadKrw(){const c=LS.get('fx',null);if(c&&Date.now()-c.at<6*3600e3){st.krw=c.v;return;}try{const r=await fh('/forex/rates',{base:'USD'});const v=r&&r.quote&&+r.quote.KRW;if(v>0){st.krw=v;LS.set('fx',{at:Date.now(),v});st.dirty=true;}}catch(e){}}
 
 function warmCache(){const syms=new Set([...st.list.map(x=>x.s),...st.list.filter(x=>x.etf&&ETF[x.s]).flatMap(x=>ETF[x.s].h)]);for(const s of syms){const c=LS.get('m:'+s,null);if(c&&c.m)D(s).m=c;const e=LS.get('e:'+s,null);if(e&&e.d)D(s).e=e.d;}const f=LS.get('fx',null);if(f&&f.v)st.krw=f.v;st.dirty=true;}
@@ -470,8 +477,26 @@ let chartRO;function drawCharts(){if(!CHN.a||$('#charts').hidden)return;try{draw
 chartRO=new ResizeObserver(()=>{CHN.need=true;});chartRO.observe($('#charts'));
 
 // ---------- 주기 갱신 ----------
+// ---------- 주가 차트 (트레이딩뷰) ----------
+const TVX={NVDA:'NASDAQ',MSFT:'NASDAQ',AMZN:'NASDAQ',GOOGL:'NASDAQ',META:'NASDAQ',AAPL:'NASDAQ',AVGO:'NASDAQ',TSLA:'NASDAQ',NFLX:'NASDAQ',COST:'NASDAQ',AMD:'NASDAQ',ASML:'NASDAQ',MU:'NASDAQ',AMAT:'NASDAQ',LRCX:'NASDAQ',KLAC:'NASDAQ',QCOM:'NASDAQ',PEP:'NASDAQ',AMGN:'NASDAQ',
+  ORCL:'NYSE',TSM:'NYSE','BRK.B':'NYSE',JPM:'NYSE',CVX:'NYSE',COP:'NYSE',KO:'NYSE',ABBV:'NYSE',MO:'NYSE',VZ:'NYSE',LMT:'NYSE',HD:'NYSE',QQQ:'NASDAQ',SMH:'NASDAQ',VOO:'AMEX',SCHD:'AMEX'};
+function saveEx(s,r){const e=String(r&&r.exchange||'');const x=/NASDAQ/i.test(e)?'NASDAQ':/ARCA|NYSE MKT|NYSE AMERICAN|AMEX/i.test(e)?'AMEX':/NEW YORK|NYSE/i.test(e)?'NYSE':'';if(x&&st.ex[s]!==x){st.ex[s]=x;LS.set('exch',st.ex);}}
+function tvSym(s){const x=TVX[s]||st.ex[s];return x?x+':'+s:s;}
+const darkMQ=matchMedia('(prefers-color-scheme: dark)');let tvCur='';
+function mountTV(force){const s=st.sel,key=s+'|'+(darkMQ.matches?'d':'l');if(!s||(!force&&key===tvCur))return;tvCur=key;const box=$('#tvBox');box.textContent='';
+  const msg=t=>{const m=document.createElement('div');m.className='figmsg';m.textContent=t;box.appendChild(m);};
+  if(!/^https?:$/.test(location.protocol)){msg('차트는 인터넷 주소(앱)에서 열 때 표시됩니다.');return;}
+  const c=document.createElement('div');c.className='tradingview-widget-container';const w=document.createElement('div');w.className='tradingview-widget-container__widget';c.appendChild(w);
+  const cr=document.createElement('div');cr.className='tradingview-widget-copyright';const a=document.createElement('a');a.href='https://www.tradingview.com/';a.target='_blank';a.rel='noopener nofollow';a.textContent='TradingView';cr.append(a,' 제공 차트');c.appendChild(cr);
+  const sc=document.createElement('script');sc.type='text/javascript';sc.async=true;sc.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+  sc.textContent=JSON.stringify({autosize:true,symbol:tvSym(s),interval:'D',range:'12M',timezone:'Asia/Seoul',theme:darkMQ.matches?'dark':'light',style:'1',locale:'kr',
+    withdateranges:true,hide_side_toolbar:true,allow_symbol_change:false,save_image:false,calendar:false,details:false,hotlist:false,support_host:'https://www.tradingview.com'});
+  sc.onerror=()=>{box.textContent='';msg('차트를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.');const rb=document.createElement('button');rb.className='btn';rb.type='button';rb.textContent='다시 시도';rb.style.cssText='position:absolute;left:50%;top:calc(50% + 30px);transform:translateX(-50%)';rb.onclick=()=>mountTV(true);box.appendChild(rb);};
+  c.appendChild(sc);box.appendChild(c);}
+try{darkMQ.addEventListener('change',()=>mountTV(true));}catch(_){}
+window.addEventListener('online',()=>{if($('#tvBox button'))mountTV(true);});
 function tick(){setStatus();if(!st.dirty&&!CHN.need)return;const wasDirty=st.dirty;st.dirty=false;
-  if(wasDirty){for(const it of st.list){const ev=evaluate(it);updCard(it,ev);if(it.s===st.sel){renderMain(it,ev);checkVerdict(it,ev);}else checkVerdict(it,ev);}}
+  if(wasDirty){for(const it of st.list){const ev=evaluate(it);updCard(it,ev);if(it.s===st.sel){renderMain(it,ev);mountTV();checkVerdict(it,ev);}else checkVerdict(it,ev);}}
   if(CHN.need){CHN.need=false;drawCharts();}}
 const vt={};function checkVerdict(it,ev){if(!ev||!isFinite(ev.score))return;const v=verdict(ev.score,ev.warn).t;if(!vt[it.s]){vt[it.s]={v,at:0};return;}const o=vt[it.s];
   if(o.v===v){o.p=null;return;}if(o.p!==v){o.p=v;o.at=Date.now();return;}if(Date.now()-o.at<15000)return;const prev=o.v;o.v=v;o.p=null;toast(`${nameOf(it.s)}: ${prev} → ${v}`,v.includes('매수')?'buy':v.includes('매도')?'sell':'');}
@@ -483,7 +508,7 @@ $('#cards').addEventListener('click',e=>{const rm=e.target.closest('[data-rm]');
   const b=e.target.closest('.cc');if(b)select(b.dataset.s);});
 $('#addF').addEventListener('submit',async e=>{e.preventDefault();const inp=$('#addI');const s=inp.value.toUpperCase().replace(/[^A-Z0-9.\-]/g,'');if(!s)return;
   if(!st.key){toast('먼저 API 키를 넣어 주세요.','warn');return;}if(st.list.some(x=>x.s===s)){inp.value='';select(s);return;}
-  inp.disabled=true;try{await loadQuote(s);let etf=false;try{const r=await fh('/stock/profile2',{symbol:s});if(r&&r.name){st.names[s]=r.name;LS.set('names',st.names);}else etf=true;}catch(_){}
+  inp.disabled=true;try{await loadQuote(s);let etf=false;try{const r=await fh('/stock/profile2',{symbol:s});if(r&&r.name){st.names[s]=r.name;LS.set('names',st.names);saveEx(s,r);}else etf=true;}catch(_){}
     if(ETF[s])etf=true;st.list.push({s,etf});LS.set('list',st.list);renderCards();select(s);try{if(st.ws&&st.wsOk)st.ws.send(JSON.stringify({type:'subscribe',symbol:s}));}catch(_){}
     toast(`${nameOf(s)}${etf?' (ETF)':''}를 추가했습니다. 재무 자료를 받는 중입니다.`);try{await loadMetric(s);}catch(_){}if(!etf){try{await loadEarn(s);}catch(_){}}st.dirty=true;}
   catch(err){toast(`${s}를 찾지 못했습니다. 미국 종목 기호(예: AAPL)를 확인해 주세요.`,'warn');}
