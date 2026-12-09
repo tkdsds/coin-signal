@@ -9,6 +9,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="코인시그널">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script>if(/^https?:$/.test(location.protocol)&&location.pathname.endsWith('/'))history.replaceState(null,'',location.pathname+'index.html'+location.search+location.hash);</script>
 <title>코인 시그널 보드</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -57,7 +59,7 @@ button,select,input{font:inherit;color:inherit}
 <div class="seg" id="lvSeg" role="group" aria-label="신호 시점"><button data-lv="0">마감된 봉</button><button data-lv="1">실시간 (단타)</button></div>
 <div class="seg" id="exSeg" role="group" aria-label="거래소"><button data-ex="upbit">업비트 · 원화</button><button data-ex="binance">바이낸스 · USDT</button></div>
 <div class="stat" aria-live="polite"><span class="dot" id="dot"></span><span id="stTxt">연결 중…</span></div>
-<button class="btn" id="inst" hidden>앱으로 설치</button>
+<button class="btn" id="inst" type="button" hidden>앱으로 설치</button>
 <button class="btn" id="ntf" aria-pressed="false">브라우저 알림 켜기</button>
 </header>
 
@@ -933,7 +935,7 @@ document.querySelector('.zoom').addEventListener('click',e=>{const b=e.target.cl
   if(z==='fit'){resetView();CH.need=true;}else zoomTo(CH.view.count*(z==='in'?.75:1.33),CH.geo.pw-CH.geo.bw);});
 
 // ---------- 휴대폰 앱(홈 화면 설치 · 자동 업데이트) ----------
-const APP_VER='2026.12.09-2';
+const APP_VER='2026.12.09-3';
 $('#verLine').textContent='앱 버전 '+APP_VER;
 if(/^https?:$/.test(location.protocol)){
   const showUpd=note=>{if($('#upd'))return;const d=document.createElement('div');d.id='upd';d.className='toast upd';
@@ -941,11 +943,13 @@ if(/^https?:$/.test(location.protocol)){
     b.onclick=()=>location.reload();d.append(t,b);$('#toasts').appendChild(d);};
   const checkVer=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APP_VER)showUpd(j.note);}catch(_){}};
   setInterval(checkVer,3*60*1000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkVer();});setTimeout(checkVer,3000);
-  const ml=document.createElement('link');ml.rel='manifest';ml.href='manifest.webmanifest';document.head.appendChild(ml);
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-  let dp=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('#inst').hidden=false;});
-  $('#inst').addEventListener('click',async()=>{if(!dp)return;dp.prompt();try{await dp.userChoice;}catch(_){}dp=null;$('#inst').hidden=true;});
-  window.addEventListener('appinstalled',()=>{$('#inst').hidden=true;toast('홈 화면에 앱을 설치했습니다.');});
+  const isApp=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: minimal-ui)').matches||navigator.standalone===true;
+  let dp=null;if(!isApp())$('#inst').hidden=false;
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('#inst').hidden=false;});
+  $('#inst').addEventListener('click',async()=>{if(dp){const p=dp;dp=null;p.prompt();try{const c=await p.userChoice;if(c&&c.outcome==='accepted')$('#inst').hidden=true;}catch(_){}return;}
+    toast('크롬(Chrome)으로 이 주소를 연 뒤 오른쪽 위 ⋮ → "앱 설치"를 누르세요. "홈 화면에 추가"는 바로가기라 브라우저로 열립니다. 이미 설치했다면 앱 서랍의 아이콘으로 여세요.','warn');});
+  window.addEventListener('appinstalled',()=>{$('#inst').hidden=true;dp=null;toast('앱으로 설치했어요. 앱 서랍·홈 화면의 아이콘으로 여세요.');});
 }
 
 start();

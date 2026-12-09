@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#0f2a43">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&display=swap">
@@ -49,6 +50,7 @@ button,select,input{font:inherit;color:inherit}
 <div class="brand">주식 가치 보드</div>
 <div class="stat" id="mkt"></div>
 <div class="stat" aria-live="polite"><span class="dot" id="dot"></span><span id="stTxt">준비 중</span></div>
+<button class="btn" id="inst" type="button" hidden>앱으로 설치</button>
 <button class="btn" id="keyBtn" type="button">API 키 설정</button>
 </header>
 
@@ -212,7 +214,7 @@ button,select,input{font:inherit;color:inherit}
 
 <script>
 {
-const APP_VER='2026.12.09-s2';
+const APP_VER='2026.12.09-s3';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -499,8 +501,13 @@ setInterval(()=>{if(!document.hidden&&st.key)loadAll(false);},3*3600e3);
 // ---------- 앱 설치 · 업데이트 ----------
 $('#verLine').textContent='앱 버전 '+APP_VER;
 if(/^https?:$/.test(location.protocol)){
-  const l=document.createElement('link');l.rel='manifest';l.href='manifest.webmanifest';document.head.appendChild(l);
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  const isApp=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: minimal-ui)').matches||navigator.standalone===true;
+  let dp=null;if(!isApp())$('#inst').hidden=false;
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('#inst').hidden=false;});
+  $('#inst').addEventListener('click',async()=>{if(dp){const p=dp;dp=null;p.prompt();try{const c=await p.userChoice;if(c&&c.outcome==='accepted')$('#inst').hidden=true;}catch(_){}return;}
+    toast('크롬(Chrome)으로 이 주소를 연 뒤 오른쪽 위 ⋮ → "앱 설치"를 누르세요. "홈 화면에 추가"는 바로가기라 브라우저로 열립니다. 이미 설치했다면 앱 서랍의 아이콘으로 여세요.','warn');});
+  window.addEventListener('appinstalled',()=>{$('#inst').hidden=true;dp=null;toast('앱으로 설치했어요. 앱 서랍·홈 화면의 아이콘으로 여세요.');});
   const showUpd=note=>{if($('#upd'))return;const d=document.createElement('div');d.id='upd';d.className='toast upd';const t=document.createElement('span');t.textContent='새 버전이 있어요'+(note?' · '+note:'');const b=document.createElement('button');b.className='btn';b.type='button';b.textContent='업데이트';b.onclick=()=>location.reload();d.append(t,b);$('#toasts').appendChild(d);};
   const checkVer=async()=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APP_VER)showUpd(j.note);}catch(_){}};
   setInterval(checkVer,3*60*1000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkVer();});setTimeout(checkVer,3000);}

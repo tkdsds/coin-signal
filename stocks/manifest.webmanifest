@@ -1,5 +1,5 @@
 {
-  "id": "./",
+  "id": "/coin-signal/stocks/",
   "name": "주식 가치 보드",
   "short_name": "주식가치",
   "description": "미국 주식·ETF의 PER 5년 위치, 분기 실적, 적정가로 판단하는 가치 기준 매수·매도 추천",
@@ -10,8 +10,23 @@
   "background_color": "#ffffff",
   "theme_color": "#0f2a43",
   "icons": [
-    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
