@@ -128,6 +128,8 @@ button,select,input{font:inherit;color:inherit}
 .simt th:first-child,.simt td:first-child{text-align:left}
 .simt tr.me td{font-weight:700;background:var(--soft)}
 .simt .rt{font-weight:800;font-size:15px}
+.simm td:first-child{white-space:normal;word-break:keep-all;line-height:1.35}
+.simm .su{display:block;font-size:11px;font-weight:500}
 .simr{margin:10px 0 0;font-size:13.5px;color:var(--sub);line-height:1.55}
 .simd{margin-top:10px}.simd summary{cursor:pointer;font-weight:700;font-size:14px;padding:8px 0;min-height:40px}
 .scroll{overflow-x:auto}
@@ -199,7 +201,7 @@ button,select,input{font:inherit;color:inherit}
   <section class="sim" id="sim">
     <div class="simh"><h2>추천대로 샀다면</h2><div class="seg" id="simSeg" role="group" aria-label="계산 기간"><button data-p="all">전체 기간</button><button data-p="1y">최근 1년</button></div></div>
     <p class="simsub" id="simSub">계산 중…</p>
-    <table class="simt"><thead><tr><th>방식</th><th>넣은 돈</th><th>지금 가치</th><th>수익률</th></tr></thead><tbody id="simB"></tbody></table>
+    <table class="simt simm"><thead><tr><th>방식</th><th>넣은 돈<span class="su" id="simU1"></span></th><th>지금 가치<span class="su" id="simU2"></span></th><th>수익률</th></tr></thead><tbody id="simB"></tbody></table>
     <p class="simr" id="simR"></p>
     <details class="simd"><summary id="swS">사팔사팔 거래 내역</summary><div class="scroll"><table class="simt"><thead><tr><th>날짜</th><th>행동</th><th>가격</th><th>금액</th><th>손익</th></tr></thead><tbody id="swL"></tbody></table></div></details>
     <details class="simd"><summary id="simS">내 방식 거래 내역</summary><div class="scroll"><table class="simt"><thead><tr><th>날짜</th><th>행동</th><th>가격</th><th>금액</th><th>평단</th></tr></thead><tbody id="simL"></tbody></table></div></details>
@@ -660,6 +662,7 @@ const st={ex:LS.get('ex','upbit'),tf:LS.get('tf','1d'),sym:LS.get('sym','BTC'),c
 if(LS.get('ver',0)<3){st.tf='1d';LS.set('tf','1d');LS.set('ver',3);}
 if(!EX[st.ex])st.ex='upbit';if(!STRAT[st.strat])st.strat='dip';if(!TF[st.tf])st.tf='1h';if(!MK[st.mk])st.mk='score';if(!OSC[st.osc])st.osc='rsi';
 if(!Array.isArray(st.custom))st.custom=[];
+st.custom=st.custom.filter((x,i,a)=>a.indexOf(x)===i);
 const list=()=>[...BASE,...st.custom.filter(s=>!BASE.includes(s))];
 if(!list().includes(st.sym))st.sym='BTC';
 const coin=s=>st.coins[s]||(st.coins[s]={p:NaN,chg:NaN,k:null,S:null,res:null,dirty:false,vt:null,pend:null,err:null});
@@ -746,7 +749,8 @@ function renderSim(){const c=st.coins[st.sym],sub=$('#simSub'),B=$('#simB'),Rr=$
   const cap=quote()==='KRW'?1e7:10000,W=IND.swing(S,from,cap,null,S.lc);
   const key=[st.sym,st.tf,st.strat,from,n,S.lc,Math.round(S.C[n-1]),R.trades.length,W.trades.length].join('|');if(key===st.lastSim)return;st.lastSim=key;
   sub.textContent=`${st.names[st.sym]||st.sym} ${TF[st.tf].f} · ${fdate(S.t[from],true)} ~ ${fdate(S.t[n-1],true)} (약 ${days>=365?(days/365).toFixed(1)+'년':days+'일'}) · ${STRAT[st.strat]} 기준 · 1회 ${money(unit)}`;
-  const row=(nm,inv,val,ret,me)=>`<tr class="${me?'me':''}"><td>${nm}</td><td>${money(inv)}</td><td>${money(val)}</td><td class="rt ${cls(ret)}">${isFinite(ret)?pct(ret):'-'}</td></tr>`;
+  const U=quote()==='KRW'?'원':'USDT',mN=v=>money(v).replace(/ (원|USDT)$/,'');$('#simU1').textContent=$('#simU2').textContent=`(${U})`;
+  const row=(nm,inv,val,ret,me)=>`<tr class="${me?'me':''}"><td>${nm}</td><td>${mN(inv)}</td><td>${mN(val)}</td><td class="rt ${cls(ret)}">${isFinite(ret)?pct(ret):'-'}</td></tr>`;
   B.innerHTML=(R.inv?row('추천대로 (내 방식)',R.inv,R.value,R.ret,true):`<tr class="me"><td>추천대로 (내 방식)</td><td colspan="3">이 기간에는 매수 추천이 없었습니다</td></tr>`)
     +(W.trades.length?row('추천대로 사고팔기 (사팔사팔)',W.inv,W.value,W.ret):`<tr><td>추천대로 사고팔기 (사팔사팔)</td><td colspan="3">이 기간에는 매수 추천이 없었습니다</td></tr>`)
     +row('매달 같은 금액 적립',R.dca.inv,R.dca.value,R.dca.ret)
@@ -878,6 +882,7 @@ $('#addF').addEventListener('submit',async e=>{e.preventDefault();const inp=$('#
   if(st.ex==='upbit'&&st.mkt&&!st.mkt[s]){toast(`업비트 원화 마켓에 ${s} 코인이 없습니다.`,'warn');return;}
   inp.disabled=true;const g=st.gen;
   try{const k=await EX[st.ex].candles(s,st.tf,200);if(!k.length)throw new Error('empty');if(g!==st.gen)return;
+    if(list().includes(s)){selectCoin(s);return;}
     st.custom.push(s);LS.set('custom',st.custom);if(st.mkt&&st.mkt[s])st.names[s]=st.mkt[s];
     const c=coin(s);c.k=k;c.dirty=true;renderCards();
     try{(await EX[st.ex].tickers([s])).forEach(applyTick);}catch(_){}
@@ -1174,7 +1179,7 @@ function goTab(t){const cur=history.state&&history.state.t||'a';if(t===cur){setT
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)goTab(b.dataset.t);});
 window.addEventListener('popstate',e=>setTab(e.state&&e.state.t||'a'));
 (()=>{const t=['a','s','h'].includes(st.tab)?st.tab:'a';st.tab='';history.replaceState({t:'a'},'');if(t!=='a')history.pushState({t},'');setTab(t);})();
-const APP_VER='2026.12.11-5';
+const APP_VER='2026.12.11-6';
 $('#verLine').textContent='앱 버전 '+APP_VER;
 if(/^https?:$/.test(location.protocol)){
   const showUpd=note=>{if($('#upd'))return;const d=document.createElement('div');d.id='upd';d.className='toast upd';

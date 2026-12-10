@@ -335,7 +335,7 @@ body{padding-bottom:calc(62px + env(safe-area-inset-bottom))}
 
 <script>
 {
-const APP_VER='2026.12.11-s9';
+const APP_VER='2026.12.11-s10';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -356,6 +356,7 @@ const DEF_LIST=[...['NVDA','MSFT','AMZN','GOOGL','META','ORCL'].map(s=>({s,etf:f
 // ---------- 상태 ----------
 const st={key:LS.get('key',''),list:LS.get('list',null)||DEF_LIST,sel:LS.get('sel','NVDA'),off:new Set(LS.get('off',[])),d:{},names:LS.get('names',{}),ex:LS.get('exch',{}),krw:NaN,ws:null,wsOk:false,wsRetry:0,dirty:true,last:{},ev:{},tab:LS.get('tab','a'),ss:LS.get('ss','score'),sf:'',sumAt:0,sumPend:false,sumHtml:''};
 if(!Array.isArray(st.list)||!st.list.length)st.list=DEF_LIST;
+{const n0=st.list.length;st.list=st.list.filter((x,i,a)=>x&&x.s&&a.findIndex(y=>y.s===x.s)===i);if(st.list.length!==n0)LS.set('list',st.list);}
 if(!st.list.some(x=>x.s===st.sel))st.sel=st.list[0].s;
 const D=s=>st.d[s]||(st.d[s]={q:null,m:null,e:null,err:null});
 const nameOf=s=>KO[s]||(ETF[s]?ETF[s].n:'')||st.names[s]||s;
@@ -629,7 +630,7 @@ $('#cards').addEventListener('click',e=>{const rm=e.target.closest('[data-rm]');
 $('#addF').addEventListener('submit',async e=>{e.preventDefault();const inp=$('#addI');const s=inp.value.toUpperCase().replace(/[^A-Z0-9.\-]/g,'');if(!s)return;
   if(!st.key){toast('먼저 API 키를 넣어 주세요.','warn');return;}if(st.list.some(x=>x.s===s)){inp.value='';select(s);return;}
   inp.disabled=true;try{await loadQuote(s);let etf=false;try{const r=await fh('/stock/profile2',{symbol:s});if(r&&r.name){st.names[s]=r.name;LS.set('names',st.names);saveEx(s,r);}else etf=true;}catch(_){}
-    if(ETF[s])etf=true;st.list.push({s,etf});LS.set('list',st.list);renderCards();select(s);try{if(st.ws&&st.wsOk)st.ws.send(JSON.stringify({type:'subscribe',symbol:s}));}catch(_){}
+    if(ETF[s])etf=true;if(st.list.some(x=>x.s===s)){select(s);return;}st.list.push({s,etf});LS.set('list',st.list);renderCards();select(s);try{if(st.ws&&st.wsOk)st.ws.send(JSON.stringify({type:'subscribe',symbol:s}));}catch(_){}
     toast(`${nameOf(s)}${etf?' (ETF)':''}를 추가했습니다. 재무 자료를 받는 중입니다.`);try{await loadMetric(s);}catch(_){}if(!etf){try{await loadEarn(s);}catch(_){}try{await loadCal(s);}catch(_){}}st.dirty=true;
     if(etf&&ETF[s])for(const h of ETF[s].h){if(D(h).m)continue;try{await loadMetric(h);}catch(_){}st.dirty=true;}}
   catch(err){toast(`${s}를 찾지 못했습니다. 미국 종목 기호(예: AAPL)를 확인해 주세요.`,'warn');}
