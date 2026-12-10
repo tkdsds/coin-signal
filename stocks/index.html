@@ -195,7 +195,7 @@ button,select,input{font:inherit;color:inherit}
 .chip[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .hl{list-style:none;margin:0 0 16px;padding:12px 14px;border-radius:12px;background:var(--soft);display:grid;gap:6px;font-size:14.5px}
 .hl li{display:flex;gap:8px}.hl li::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--sub);margin-top:9px}
-.hl li.b::before{background:var(--up)}.hl li.w::before{background:#f59f00}.hl li.s::before{background:var(--dn)}
+.hl li.hb::before{background:var(--up)}.hl li.hw::before{background:#f59f00}.hl li.hs::before{background:var(--dn)}
 .sortr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 10px;font-size:13px;color:var(--sub)}
 .seg2{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;flex-wrap:wrap}
 .seg2 button{border:0;background:var(--bg);padding:0 11px;min-height:36px;font-size:13px;font-weight:700;color:var(--sub);cursor:pointer}
@@ -280,7 +280,7 @@ body{padding-bottom:calc(62px + env(safe-area-inset-bottom))}
 
 <script>
 {
-const APP_VER='2026.12.10-s7';
+const APP_VER='2026.12.11-s8';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -602,11 +602,11 @@ function renderSum(force){if(!force&&Date.now()-st.sumAt<2000){st.sumPend=true;r
   const chips=GRP.filter(g=>cnt[g[0]]).map(g=>`<button class="chip" type="button" data-g="${g[0]}" aria-pressed="${st.sf===g[0]}"><i style="background:${g[2]};${g[0]==='x'?'border:1px solid var(--line)':''}"></i>${g[1]} <b>${cnt[g[0]]}</b></button>`).join('');
   const hl=[];if(!st.key)hl.push(['','API 키를 넣으면 종목별 요약이 보여요.']);else{
     const buys=all.filter(o=>o.v&&o.v.k==='b').sort((a,b)=>b.score-a.score);
-    hl.push(buys.length?['b',`매수 추천 ${buys.length}개: ${buys.slice(0,4).map(fN).join(', ')}${buys.length>4?' 외':''}`]:['','지금은 매수 추천 종목이 없어요. 대부분 적정하거나 비싼 구간이에요.']);
-    const ch=all.filter(o=>!o.it.etf&&isFinite(o.up)&&o.up>0).sort((a,b)=>b.up-a.up)[0];if(ch)hl.push(['b',`적정가보다 가장 싼 종목: ${fN(ch)} (적정가까지 ${pct(ch.up,0)})`]);
-    const dd=all.filter(o=>isFinite(o.dd)&&o.dd<=-.1).sort((a,b)=>a.dd-b.dd)[0];if(dd)hl.push(['s',`52주 고점 대비 가장 많이 빠진 종목: ${fN(dd)} (${pct(dd.dd,1)})`]);
-    const held=all.filter(o=>o.v&&o.v.held);if(held.length)hl.push(['w',`실적이 꺾여 매수 추천을 관망으로 낮춘 종목: ${held.map(fN).join(', ')}`]);
-    const sells=all.filter(o=>o.v&&o.v.k==='s');if(sells.length)hl.push(['s',`매도 추천: ${sells.slice(0,4).map(fN).join(', ')}${sells.length>4?' 외':''}`]);}
+    hl.push(buys.length?['hb',`매수 추천 ${buys.length}개: ${buys.slice(0,4).map(fN).join(', ')}${buys.length>4?' 외':''}`]:['','지금은 매수 추천 종목이 없어요. 대부분 적정하거나 비싼 구간이에요.']);
+    const ch=all.filter(o=>!o.it.etf&&isFinite(o.up)&&o.up>0).sort((a,b)=>b.up-a.up)[0];if(ch)hl.push(['hb',`적정가보다 가장 싼 종목: ${fN(ch)} (적정가까지 ${pct(ch.up,0)})`]);
+    const dd=all.filter(o=>isFinite(o.dd)&&o.dd<=-.1).sort((a,b)=>a.dd-b.dd)[0];if(dd)hl.push(['hs',`52주 고점 대비 가장 많이 빠진 종목: ${fN(dd)} (${pct(dd.dd,1)})`]);
+    const held=all.filter(o=>o.v&&o.v.held);if(held.length)hl.push(['hw',`실적이 꺾여 매수 추천을 관망으로 낮춘 종목: ${held.map(fN).join(', ')}`]);
+    const sells=all.filter(o=>o.v&&o.v.k==='s');if(sells.length)hl.push(['hs',`매도 추천: ${sells.slice(0,4).map(fN).join(', ')}${sells.length>4?' 외':''}`]);}
   const key={score:(a,b)=>GRANK[a.g]-GRANK[b.g]||(isFinite(b.score)-isFinite(a.score))||(b.score-a.score)||0,
     cheap:(a,b)=>(isFinite(b.up)-isFinite(a.up))||(b.up-a.up)||0,dd:(a,b)=>(isFinite(b.dd)-isFinite(a.dd))||(a.dd-b.dd)||0,chg:(a,b)=>(isFinite(b.chg)-isFinite(a.chg))||(b.chg-a.chg)||0}[st.ss]||(()=>0);
   const rows=all.filter(o=>!st.sf||o.g===st.sf).sort(key);
